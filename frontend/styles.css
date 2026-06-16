@@ -262,6 +262,59 @@ button:disabled {
   font-size: 13px;
 }
 
+.rule-divider {
+  margin: 18px 0;
+  border-top: 1px solid var(--line);
+}
+
+.rule-hint {
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.rule-form {
+  display: grid;
+  gap: 10px;
+}
+
+.prefix-group {
+  display: grid;
+  gap: 8px;
+}
+
+.prefix-group h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: #344054;
+}
+
+.prefix-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.prefix-row span {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.prefix-row input {
+  width: 72px;
+  flex: none;
+  padding: 6px 8px;
+  font-size: 13px;
+  text-align: center;
+  text-transform: uppercase;
+}
+
 .project-list {
   display: grid;
   gap: 14px;

@@ -29,7 +29,11 @@ const els = {
   dialogCancelBtn: document.querySelector('#dialogCancelBtn'),
   dialogTitle: document.querySelector('#dialogTitle'),
   dialogBody: document.querySelector('#dialogBody'),
-  dialogSubmitBtn: document.querySelector('#dialogSubmitBtn')
+  dialogSubmitBtn: document.querySelector('#dialogSubmitBtn'),
+  sourcePrefixFields: document.querySelector('#sourcePrefixFields'),
+  materialPrefixFields: document.querySelector('#materialPrefixFields'),
+  noRuleForm: document.querySelector('#noRuleForm'),
+  ruleMessage: document.querySelector('#ruleMessage')
 };
 
 async function request(url, options = {}) {
@@ -166,6 +170,36 @@ function render() {
   renderStatusOptions();
   renderStats();
   renderProjects();
+  renderNoRule();
+}
+
+function renderPrefixGroup(container, title, mapping) {
+  let html = `<h4>${escapeHtml(title)}</h4>`;
+  Object.entries(mapping).forEach(([key, value]) => {
+    html += `
+      <div class="prefix-row">
+        <span title="${escapeHtml(key)}">${escapeHtml(key)}</span>
+        <input type="text" maxlength="4" value="${escapeHtml(value)}" data-key="${escapeHtml(key)}" />
+      </div>`;
+  });
+  container.innerHTML = html;
+}
+
+function renderNoRule() {
+  const noRule = state.dashboard.noRule;
+  if (!noRule) return;
+  renderPrefixGroup(els.sourcePrefixFields, '来源前缀', noRule.sourcePrefixes);
+  renderPrefixGroup(els.materialPrefixFields, '载体前缀', noRule.materialPrefixes);
+}
+
+function collectPrefixMap(container) {
+  const map = {};
+  container.querySelectorAll('.prefix-row').forEach(row => {
+    const key = row.querySelector('span').textContent;
+    const value = row.querySelector('input').value.trim().toUpperCase();
+    map[key] = value || 'XX';
+  });
+  return map;
 }
 
 function formValues(form) {
@@ -176,11 +210,11 @@ async function submitIntake(event) {
   event.preventDefault();
   els.formMessage.textContent = '';
   try {
-    await request('/api/projects', {
+    const project = await request('/api/projects', {
       method: 'POST',
       body: JSON.stringify(formValues(els.intakeForm))
     });
-    els.formMessage.textContent = '项目已创建';
+    els.formMessage.textContent = `项目已创建，编号：${project.projectNo}`;
     els.intakeForm.reset();
     await loadDashboard();
   } catch (error) {
@@ -323,6 +357,23 @@ els.projectList.addEventListener('click', handleProjectAction);
 els.actionForm.addEventListener('submit', submitAction);
 els.closeDialogBtn.addEventListener('click', () => els.actionDialog.close());
 els.dialogCancelBtn.addEventListener('click', () => els.actionDialog.close());
+
+els.noRuleForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  els.ruleMessage.textContent = '';
+  try {
+    const sourcePrefixes = collectPrefixMap(els.sourcePrefixFields);
+    const materialPrefixes = collectPrefixMap(els.materialPrefixFields);
+    await request('/api/no-rule', {
+      method: 'PUT',
+      body: JSON.stringify({ sourcePrefixes, materialPrefixes })
+    });
+    els.ruleMessage.textContent = '编号规则已保存';
+    await loadDashboard();
+  } catch (error) {
+    els.ruleMessage.textContent = error.message;
+  }
+});
 
 loadDashboard().catch(error => {
   els.projectList.innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;

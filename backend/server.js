@@ -20,6 +20,21 @@ const statusLabels = {
 const materialTypes = ['古籍', '档案', '手稿', '拓片', '地图'];
 
 const defaultStore = {
+  noRule: {
+    sourcePrefixes: {
+      '馆藏修复': 'GJ',
+      '馆藏抢救': 'GJ',
+      '展陈借调前处理': 'ZC',
+      '委托修复': 'WT'
+    },
+    materialPrefixes: {
+      '古籍': 'GJ',
+      '档案': 'DA',
+      '手稿': 'SG',
+      '拓片': 'TP',
+      '地图': 'DT'
+    }
+  },
   projects: [
     {
       id: 'prj-demo-001',
@@ -203,10 +218,39 @@ function nowIso() {
   return new Date().toISOString();
 }
 
-function nextProjectNo(store) {
+function ensureNoRule(store) {
+  if (!store.noRule) {
+    store.noRule = {
+      sourcePrefixes: {
+        '馆藏修复': 'GJ',
+        '馆藏抢救': 'GJ',
+        '展陈借调前处理': 'ZC',
+        '委托修复': 'WT'
+      },
+      materialPrefixes: {
+        '古籍': 'GJ',
+        '档案': 'DA',
+        '手稿': 'SG',
+        '拓片': 'TP',
+        '地图': 'DT'
+      }
+    };
+  }
+}
+
+function nextProjectNo(store, source, materialType) {
+  ensureNoRule(store);
+  const rule = store.noRule;
+  const srcPrefix = rule.sourcePrefixes[source] || 'XX';
+  const matPrefix = rule.materialPrefixes[materialType] || 'XX';
   const day = new Date().toISOString().slice(0, 10).replaceAll('-', '');
-  const count = store.projects.filter(item => item.projectNo.startsWith(`RW${day}`)).length + 1;
-  return `RW${day}${String(count).padStart(3, '0')}`;
+  const count = store.projects.filter(item => {
+    const no = item.projectNo || '';
+    if (no.length !== 15) return false;
+    const noDay = no.slice(4, 12);
+    return noDay === day;
+  }).length + 1;
+  return `${srcPrefix}${matPrefix}${day}${String(count).padStart(3, '0')}`;
 }
 
 function getProject(store, id) {
@@ -231,6 +275,7 @@ function buildProjectView(project) {
 }
 
 function getDashboard(store) {
+  ensureNoRule(store);
   const projects = store.projects
     .slice()
     .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
@@ -239,6 +284,7 @@ function getDashboard(store) {
   return {
     statuses: statusLabels,
     materialTypes,
+    noRule: store.noRule,
     stats: {
       total: projects.length,
       active: active.length,
@@ -256,12 +302,14 @@ function getDashboard(store) {
 function createProject(store, payload) {
   required(payload, ['title', 'materialType', 'ownerUnit', 'contactName', 'damageLevel']);
   const now = nowIso();
+  const source = String(payload.source || '馆藏修复').trim();
+  const materialType = String(payload.materialType).trim();
   const project = {
     id: `prj-${randomUUID()}`,
-    projectNo: nextProjectNo(store),
+    projectNo: nextProjectNo(store, source, materialType),
     status: 'intake',
     priority: payload.priority || 'normal',
-    source: String(payload.source || '馆藏修复').trim(),
+    source,
     ownerUnit: String(payload.ownerUnit).trim(),
     contactName: String(payload.contactName).trim(),
     contactPhone: String(payload.contactPhone || '').trim(),
@@ -377,6 +425,26 @@ async function handleApi(req, res, pathname) {
 
   if (req.method === 'GET' && pathname === '/api/dashboard') {
     sendJson(res, 200, getDashboard(store));
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/no-rule') {
+    ensureNoRule(store);
+    sendJson(res, 200, store.noRule);
+    return;
+  }
+
+  if (req.method === 'PUT' && pathname === '/api/no-rule') {
+    const payload = await readBody(req);
+    ensureNoRule(store);
+    if (payload.sourcePrefixes && typeof payload.sourcePrefixes === 'object') {
+      store.noRule.sourcePrefixes = payload.sourcePrefixes;
+    }
+    if (payload.materialPrefixes && typeof payload.materialPrefixes === 'object') {
+      store.noRule.materialPrefixes = payload.materialPrefixes;
+    }
+    writeStore(store);
+    sendJson(res, 200, store.noRule);
     return;
   }
 
